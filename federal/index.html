@@ -14,11 +14,53 @@
   <!-- FontAwesome for UI Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   
+  <script>
+    if (new URLSearchParams(location.search).get("rapido") === "1") {
+      document.documentElement.classList.add("is-quick-transfer");
+    }
+  </script>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
   <div class="bg-ambient" aria-hidden="true"></div>
+
+  <!-- Tela Limpa de Transferência Rápida (AnyDesk / Link Direto) -->
+  <section id="quickTransferScreen" class="qt-screen" aria-label="Transferência Rápida de Assinatura">
+    <div class="qt-card">
+      <div class="qt-top">
+        <span class="brand-badge">FEDERAL SAFETY</span>
+        <span class="qt-pill"><i class="fa-solid fa-bolt"></i> Transferência Rápida</span>
+      </div>
+      <h2 class="qt-name" id="qtUserSummary">Assinatura Pronta</h2>
+      <p class="qt-sub">Escolha abaixo para enviar direto para a área de transferência deste computador:</p>
+
+      <div class="qt-buttons">
+        <button type="button" class="qt-big-btn qt-btn-outlook" id="btnQtCopyOutlook">
+          <i class="fa-solid fa-copy"></i>
+          <div>
+            <strong>Copiar Visual (Outlook)</strong>
+            <span>Texto formatado + logo prontos para Ctrl + V no Outlook</span>
+          </div>
+        </button>
+
+        <button type="button" class="qt-big-btn qt-btn-locaweb" id="btnQtCopyLocaweb">
+          <i class="fa-solid fa-code"></i>
+          <div>
+            <strong>Copiar Código HTML (Locaweb)</strong>
+            <span>Código completo pronto para colar no HTML (&lt;/&gt;) da Locaweb</span>
+          </div>
+        </button>
+      </div>
+
+      <div id="qtFeedback" class="qt-feedback" role="status" aria-live="polite" hidden></div>
+
+      <details class="qt-preview-details">
+        <summary>Ver prévia da assinatura</summary>
+        <div class="qt-preview-box" id="qtPreviewContainer"></div>
+      </details>
+    </div>
+  </section>
 
   <!-- Header / Navbar -->
   <header class="app-header">
@@ -345,6 +387,11 @@
               <button type="button" class="btn-action btn-primary" id="btnCopyLogo">
                 <i class="fa-solid fa-image"></i>
                 <span>2. Copiar Logo (imagem)</span>
+              </button>
+
+              <button type="button" class="btn-action btn-anydesk" id="btnCopyAnydeskLink">
+                <i class="fa-solid fa-link"></i>
+                <span>Copiar Link Pronto <strong>(AnyDesk)</strong></span>
               </button>
 
               <button type="button" class="btn-action btn-outline" id="btnViewCode">

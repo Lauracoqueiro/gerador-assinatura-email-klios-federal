@@ -8,6 +8,7 @@
   // Imagem base (400x200) embutida em base64 pelo template.js
   const TEMPLATE_SRC = window.KLIOS_TEMPLATE_SRC;
 
+  const PUBLIC_MODULE_URL = "https://gerador-de-assinaturas-klios-federa.vercel.app/klios/";
   const STORAGE_KEY = "klios_sig_state";
   const STORAGE_KEY_POS = "klios_sig_debug_pos";
   const CORPORATE_DOMAIN = "@klios.com.br";
@@ -53,6 +54,11 @@
     inputEmail: document.getElementById("inputEmail"),
     btnCopy: document.getElementById("btnCopy"),
     btnDownload: document.getElementById("btnDownload"),
+    btnCopyAnydeskLink: document.getElementById("btnCopyAnydeskLink"),
+    qtUserSummary: document.getElementById("qtUserSummary"),
+    btnQtCopyImage: document.getElementById("btnQtCopyImage"),
+    qtFeedback: document.getElementById("qtFeedback"),
+    qtPreviewImg: document.getElementById("qtPreviewImg"),
     btnResetForm: document.getElementById("btnResetForm"),
     toast: document.getElementById("toast"),
     // preenchimento mágico
@@ -236,6 +242,12 @@
     drawField("site", SITE_TEXT);
 
     updateScore();
+    if (dom.qtUserSummary) {
+      dom.qtUserSummary.textContent = `${state.name || DEFAULTS.name} — ${state.role || DEFAULTS.role}`;
+    }
+    if (dom.qtPreviewImg) {
+      dom.qtPreviewImg.src = dom.canvas.toDataURL("image/png");
+    }
     if (DEBUG) drawOverlay(null);
   }
 
@@ -361,8 +373,12 @@
     dom.btnResetForm.hidden = locked;
   }
 
+  function setQuickMode(enabled) {
+    document.documentElement.classList.toggle("is-quick-transfer", enabled);
+  }
+
   function loadInitialState() {
-    const hasQuery = ["nome", "cargo", "tel", "email"].some((k) => PARAMS.has(k));
+    const hasQuery = ["nome", "cargo", "tel", "email", "rapido"].some((k) => PARAMS.has(k));
     if (hasQuery) {
       applyValuesToInputs({
         name: PARAMS.get("nome") ?? "",
@@ -370,7 +386,9 @@
         phone: PARAMS.get("tel") ?? "",
         email: PARAMS.get("email") ?? "",
       });
-      if (PARAMS.get("travado") === "1" || PARAMS.get("locked") === "1") {
+      if (PARAMS.get("rapido") === "1") {
+        setQuickMode(true);
+      } else if (PARAMS.get("travado") === "1" || PARAMS.get("locked") === "1") {
         setLockedMode(true);
       }
       return;
@@ -384,27 +402,40 @@
     }
   }
 
-  function buildInviteUrl() {
-    const url = new URL(window.location.href);
+  function getShareBaseUrl() {
+    const isHttp = window.location.protocol === "http:" || window.location.protocol === "https:";
+    const isLocal = /^(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])$/i.test(window.location.hostname);
+    if (isHttp && !isLocal) {
+      return window.location.href.split("?")[0].split("#")[0];
+    }
+    return PUBLIC_MODULE_URL;
+  }
+
+  function buildInviteUrl(quickMode) {
+    const url = new URL(getShareBaseUrl());
     url.search = "";
     if (state.name) url.searchParams.set("nome", state.name);
     if (state.role) url.searchParams.set("cargo", state.role);
     if (state.phone) url.searchParams.set("tel", state.phone);
     if (state.email) url.searchParams.set("email", state.email);
-    if (dom.chkLockFields.checked) url.searchParams.set("travado", "1");
+    if (quickMode) {
+      url.searchParams.set("rapido", "1");
+    } else if (dom.chkLockFields.checked) {
+      url.searchParams.set("travado", "1");
+    }
     return url.toString();
   }
 
   async function copyInvite(withMessage) {
     readForm();
-    const link = buildInviteUrl();
+    const link = buildInviteUrl(!withMessage);
     const firstName = (state.name || "colega").split(/\s+/)[0];
     const payload = withMessage
-      ? `Olá, ${firstName}! Sua assinatura corporativa da KLIOS já está pronta:\n\n1. Abra o link: ${link}\n2. Clique em "Copiar assinatura (imagem)"\n3. Cole com Ctrl + V nas configurações de assinatura do Outlook.`
+      ? `Olá, ${firstName}! Sua assinatura corporativa da KLIOS já está pronta:\n\n1. Abra o link: ${buildInviteUrl(true)}\n2. Clique em "Copiar assinatura (imagem)"\n3. Cole com Ctrl + V nas configurações de assinatura do Outlook.`
       : link;
     try {
       await copyPlainText(payload);
-      showToast(withMessage ? "Convite + link copiados para enviar no WhatsApp/Teams!" : "Link preenchido copiado!", "success");
+      showToast(withMessage ? "Convite + link copiados para enviar no WhatsApp/Teams!" : "Link pronto copiado! Cole no navegador do AnyDesk.", "success");
     } catch (e) {
       showToast("Não foi possível copiar o link automaticamente.", "error");
     }
@@ -438,14 +469,16 @@
   async function copyImage() {
     if (!navigator.clipboard || !window.ClipboardItem) {
       showToast("Este navegador não permite copiar imagem. Use \"Baixar PNG\" (Chrome ou Edge recomendados).", "info");
-      return;
+      return false;
     }
     try {
       await navigator.clipboard.write([new ClipboardItem({ "image/png": canvasToBlob() })]);
       showToast("Assinatura copiada! Cole (Ctrl + V) na assinatura do Outlook.", "success");
+      return true;
     } catch (err) {
       console.error("Falha ao copiar:", err);
       showToast("Não foi possível copiar. Permita o acesso à área de transferência ou use \"Baixar PNG\".", "error");
+      return false;
     }
   }
 
@@ -681,6 +714,25 @@
 
     dom.btnCopy.addEventListener("click", copyImage);
     dom.btnDownload.addEventListener("click", downloadImage);
+    if (dom.btnCopyAnydeskLink) dom.btnCopyAnydeskLink.addEventListener("click", () => copyInvite(false));
+    if (dom.btnQtCopyImage) {
+      dom.btnQtCopyImage.addEventListener("click", async () => {
+        if (!templateReady) {
+          if (dom.qtFeedback) {
+            dom.qtFeedback.textContent = "Aguarde um instante, carregando imagem...";
+            dom.qtFeedback.hidden = false;
+          }
+          return;
+        }
+        const ok = await copyImage();
+        if (dom.qtFeedback) {
+          dom.qtFeedback.textContent = ok
+            ? "✓ Assinatura copiada! Agora aperte Ctrl + V no Outlook."
+            : "Não foi possível copiar automaticamente. Use Chrome/Edge ou clique com o botão direito na prévia abaixo → Copiar imagem.";
+          dom.qtFeedback.hidden = false;
+        }
+      });
+    }
     dom.btnResetForm.addEventListener("click", resetForm);
     dom.btnMagicFill.addEventListener("click", applyMagicFill);
     dom.btnUnlock.addEventListener("click", () => setLockedMode(false));

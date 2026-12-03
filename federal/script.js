@@ -15,6 +15,7 @@
   // no lugar do base64 e dos arquivos locais. É a opção mais confiável:
   // Gmail e Outlook (destinatários) bloqueiam imagens base64.
   // Ex.: "https://www.federalst.com.br/assinatura/logo-azul.jpg"
+  const PUBLIC_MODULE_URL = "https://gerador-de-assinaturas-klios-federa.vercel.app/federal/";
   const LOGO_URL_RED = "https://gerador-de-assinaturas-klios-federa.vercel.app/federal/logo-vermelha.png";
   const LOGO_URL_BLUE = "https://gerador-de-assinaturas-klios-federa.vercel.app/federal/logo-azul.jpg";
 
@@ -74,8 +75,15 @@
     btnCopyHtmlLocaweb: document.getElementById("btnCopyHtmlLocaweb"),
     btnCopyVisual: document.getElementById("btnCopyVisual"),
     btnCopyLogo: document.getElementById("btnCopyLogo"),
+    btnCopyAnydeskLink: document.getElementById("btnCopyAnydeskLink"),
     btnViewCode: document.getElementById("btnViewCode"),
     btnDownloadHtml: document.getElementById("btnDownloadHtml"),
+    // Tela Limpa de Transferência Rápida (AnyDesk)
+    qtUserSummary: document.getElementById("qtUserSummary"),
+    btnQtCopyOutlook: document.getElementById("btnQtCopyOutlook"),
+    btnQtCopyLocaweb: document.getElementById("btnQtCopyLocaweb"),
+    qtFeedback: document.getElementById("qtFeedback"),
+    qtPreviewContainer: document.getElementById("qtPreviewContainer"),
     // Novas funções (Menu, Mágico, Score, Simulador, Modo TI)
     btnResetForm: document.getElementById("btnResetForm"),
     lockedBanner: document.getElementById("lockedBanner"),
@@ -339,7 +347,7 @@
 
   function loadSavedState() {
     const params = new URLSearchParams(window.location.search);
-    const hasQuery = ["nome", "cargo", "tel", "email", "logo", "modelo"].some((k) => params.has(k));
+    const hasQuery = ["nome", "cargo", "tel", "email", "logo", "modelo", "empresa", "site", "slogan", "rapido"].some((k) => params.has(k));
     if (hasQuery) {
       if (params.has("nome")) state.nome = params.get("nome") || "";
       if (params.has("cargo")) state.cargo = params.get("cargo") || "";
@@ -357,8 +365,18 @@
       if (["classic", "executive", "compact", "card"].includes(params.get("modelo"))) {
         state.template = params.get("modelo");
       }
+      if (params.has("empresa")) state.empresa = params.get("empresa") || "FEDERAL SAFETY";
+      if (params.has("site")) state.site = params.get("site") || "www.federalst.com.br";
+      if (params.has("slogan")) state.slogan = params.get("slogan");
+      const preset = findColorPreset(params.get("cor1"), params.get("cor2"));
+      if (preset) {
+        state.colorPrimary = preset.dataset.primary;
+        state.colorSecondary = preset.dataset.secondary;
+      }
       syncFormFromState();
-      if (params.get("travado") === "1" || params.get("locked") === "1") {
+      if (params.get("rapido") === "1") {
+        setQuickMode(true);
+      } else if (params.get("travado") === "1" || params.get("locked") === "1") {
         setLockedMode(true);
       }
       return;
@@ -505,6 +523,13 @@
       dom.signatureContainer.innerHTML = previewHtml;
     }
 
+    if (dom.qtUserSummary) {
+      dom.qtUserSummary.textContent = `${state.nome} — ${state.cargo}`;
+    }
+    if (dom.qtPreviewContainer) {
+      dom.qtPreviewContainer.innerHTML = getGeneratedHTML("preview");
+    }
+
     updateScore();
 
     // Aviso visual de e-mail inválido
@@ -513,9 +538,11 @@
       dom.inputEmail.classList.toggle("input-invalid", !!invalid);
     }
 
-    // Salva com pequeno atraso para não gravar a cada tecla
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(saveState, 400);
+    // Salva com pequeno atraso para não gravar a cada tecla (exceto na tela rápida do link)
+    if (!document.documentElement.classList.contains("is-quick-transfer")) {
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(saveState, 400);
+    }
   }
 
   // ==========================================================================
@@ -1035,8 +1062,27 @@
     if (dom.btnResetForm) dom.btnResetForm.hidden = locked;
   }
 
-  function buildInviteUrl() {
-    const url = new URL(window.location.href);
+  function setQuickMode(enabled) {
+    document.documentElement.classList.toggle("is-quick-transfer", enabled);
+  }
+
+  function showQtFeedback(msg) {
+    if (!dom.qtFeedback) return;
+    dom.qtFeedback.textContent = msg;
+    dom.qtFeedback.hidden = false;
+  }
+
+  function getShareBaseUrl() {
+    const isHttp = window.location.protocol === "http:" || window.location.protocol === "https:";
+    const isLocal = /^(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])$/i.test(window.location.hostname);
+    if (isHttp && !isLocal) {
+      return window.location.href.split("?")[0].split("#")[0];
+    }
+    return PUBLIC_MODULE_URL;
+  }
+
+  function buildInviteUrl(quickMode) {
+    const url = new URL(getShareBaseUrl());
     url.search = "";
     url.searchParams.set("nome", state.nome);
     url.searchParams.set("cargo", state.cargo);
@@ -1044,19 +1090,48 @@
     if (state.showEmail && state.email) url.searchParams.set("email", state.email);
     url.searchParams.set("logo", state.logoColor);
     url.searchParams.set("modelo", state.template);
-    if (dom.chkLockFields && dom.chkLockFields.checked) url.searchParams.set("travado", "1");
+    if (state.empresa && state.empresa !== "FEDERAL SAFETY") {
+      url.searchParams.set("empresa", state.empresa);
+    }
+    if (state.site && state.site !== "www.federalst.com.br") {
+      url.searchParams.set("site", state.site);
+    }
+    if (state.slogan !== "Promova gentilezas. Retribua gentilezas.") {
+      url.searchParams.set("slogan", state.slogan);
+    }
+    if (state.colorPrimary !== DEFAULT_PRIMARY || state.colorSecondary !== DEFAULT_SECONDARY) {
+      url.searchParams.set("cor1", state.colorPrimary);
+      url.searchParams.set("cor2", state.colorSecondary);
+    }
+    if (quickMode) {
+      url.searchParams.set("rapido", "1");
+    } else if (dom.chkLockFields && dom.chkLockFields.checked) {
+      url.searchParams.set("travado", "1");
+    }
     return url.toString();
+  }
+
+  function copyAnydeskLink() {
+    readFormIntoState();
+    const link = buildInviteUrl(true);
+    copyTextToClipboard(link, () => {
+      if (state.customLogo) {
+        showToast("Link pronto copiado (com a logo oficial)! Cole no navegador do AnyDesk.", "info");
+      } else {
+        showToast("Link pronto copiado! Cole no navegador do PC remoto (AnyDesk).", "success");
+      }
+    });
   }
 
   function copyInvite(withMessage) {
     readFormIntoState();
-    const link = buildInviteUrl();
+    const link = buildInviteUrl(!withMessage);
     const firstName = (state.nome || "colega").split(/\s+/)[0];
     const payload = withMessage
-      ? `Olá, ${firstName}! Sua assinatura corporativa da Federal Safety já está pronta:\n\n1. Abra o link: ${link}\n2. Clique em "Copiar Código HTML (Locaweb)" ou "1. Copiar Assinatura (Outlook)"\n3. Cole nas configurações do seu e-mail.`
+      ? `Olá, ${firstName}! Sua assinatura corporativa da Federal Safety já está pronta:\n\n1. Abra o link: ${buildInviteUrl(true)}\n2. Clique em "Copiar Código HTML (Locaweb)" ou "1. Copiar Assinatura (Outlook)"\n3. Cole nas configurações do seu e-mail.`
       : link;
     copyTextToClipboard(payload, () => {
-      showToast(withMessage ? "Convite + link copiados para enviar no WhatsApp/Teams!" : "Link preenchido copiado!", "success");
+      showToast(withMessage ? "Convite + link copiados para enviar no WhatsApp/Teams!" : "Link pronto copiado! Cole no navegador remoto.", "success");
     });
   }
 
@@ -1087,6 +1162,23 @@
     if (dom.btnResetForm) dom.btnResetForm.addEventListener("click", resetForm);
     if (dom.btnMagicFill) dom.btnMagicFill.addEventListener("click", applyMagicFill);
     if (dom.btnUnlock) dom.btnUnlock.addEventListener("click", () => setLockedMode(false));
+    if (dom.btnCopyAnydeskLink) dom.btnCopyAnydeskLink.addEventListener("click", copyAnydeskLink);
+    if (dom.btnQtCopyOutlook) {
+      dom.btnQtCopyOutlook.addEventListener("click", () => {
+        updateRender();
+        copyFormattedHTMLString(getGeneratedHTML("outlook"), () => {
+          showQtFeedback("✓ Assinatura Visual copiada! Agora aperte Ctrl + V no Outlook.");
+        });
+      });
+    }
+    if (dom.btnQtCopyLocaweb) {
+      dom.btnQtCopyLocaweb.addEventListener("click", () => {
+        updateRender();
+        copyTextToClipboard(getGeneratedHTML("web"), () => {
+          showQtFeedback("✓ Código HTML copiado! Agora cole no modo HTML (</>) da Locaweb.");
+        });
+      });
+    }
     if (dom.btnCopyInvite) dom.btnCopyInvite.addEventListener("click", () => copyInvite(true));
     if (dom.btnCopyLink) dom.btnCopyLink.addEventListener("click", () => copyInvite(false));
     dom.simTabs.forEach((btn) => btn.addEventListener("click", () => setSimMode(btn.dataset.mode)));

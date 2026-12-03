@@ -9,12 +9,41 @@
     if (/^https?:$/.test(location.protocol) && /\/klios$/i.test(location.pathname)) {
       location.replace(location.pathname + "/" + location.search + location.hash);
     }
+    if (new URLSearchParams(location.search).get("rapido") === "1") {
+      document.documentElement.classList.add("is-quick-transfer");
+    }
   </script>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
   <div class="bg-ambient" aria-hidden="true"></div>
+
+  <!-- Tela Limpa de Transferência Rápida (AnyDesk / Link Direto) -->
+  <section id="quickTransferScreen" class="qt-screen" aria-label="Transferência Rápida de Assinatura">
+    <div class="qt-card">
+      <div class="qt-top">
+        <span class="brand-badge">KLIOS Tecnologia</span>
+        <span class="qt-pill">&#9889; Transferência Rápida</span>
+      </div>
+      <h2 class="qt-name" id="qtUserSummary">Assinatura Pronta</h2>
+      <p class="qt-sub">Clique no botão abaixo para copiar a assinatura direto para a área de transferência deste computador:</p>
+
+      <button type="button" class="qt-big-btn" id="btnQtCopyImage">
+        <strong>Copiar Assinatura (Imagem PNG)</strong>
+        <span>Pronta para colar com Ctrl + V no Outlook</span>
+      </button>
+
+      <div id="qtFeedback" class="qt-feedback" role="status" aria-live="polite" hidden></div>
+
+      <details class="qt-preview-details">
+        <summary>Ver prévia da assinatura</summary>
+        <div class="qt-preview-box">
+          <img id="qtPreviewImg" alt="Pré-visualização da assinatura KLIOS">
+        </div>
+      </details>
+    </div>
+  </section>
 
   <header class="app-header">
     <div class="header-inner">
@@ -141,6 +170,7 @@
       <div class="actions">
         <button type="button" id="btnCopy" class="btn btn-primary">Copiar assinatura (imagem)</button>
         <button type="button" id="btnDownload" class="btn btn-outline">Baixar PNG</button>
+        <button type="button" id="btnCopyAnydeskLink" class="btn btn-anydesk">Copiar Link Pronto (AnyDesk)</button>
       </div>
 
       <div id="toast" class="toast" role="status" aria-live="polite"></div>
