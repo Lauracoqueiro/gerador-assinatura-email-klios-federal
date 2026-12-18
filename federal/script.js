@@ -349,6 +349,22 @@
     return logoColor === "red" ? "FEDERAL ST" : "FEDERAL SAFETY";
   }
 
+  function isMonitoringRole(cargo) {
+    const norm = (cargo || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase();
+    return norm.includes("monitoramento");
+  }
+
+  function applyBusinessRuleFromCargo(cargoText) {
+    const trimmed = (cargoText || "").trim();
+    if (!trimmed) return;
+    const nextLogo = isMonitoringRole(trimmed) ? "blue" : "red";
+    if (dom.inputLogoColor) dom.inputLogoColor.value = nextLogo;
+    if (dom.inputEmpresa) dom.inputEmpresa.value = getCompanyForLogo(nextLogo);
+  }
+
   function loadSavedState() {
     const params = new URLSearchParams(window.location.search);
     const hasQuery = ["nome", "cargo", "tel", "email", "logo", "modelo", "empresa", "site", "slogan", "rapido"].some((k) => params.has(k));
@@ -563,6 +579,12 @@
   // ==========================================================================
 
   function initEvents() {
+    if (dom.inputCargo) {
+      const onCargoChange = () => applyBusinessRuleFromCargo(dom.inputCargo.value);
+      dom.inputCargo.addEventListener("input", onCargoChange);
+      dom.inputCargo.addEventListener("change", onCargoChange);
+    }
+
     if (dom.inputLogoColor) {
       dom.inputLogoColor.addEventListener("change", () => {
         if (dom.inputEmpresa) {
@@ -979,6 +1001,26 @@
   function updateScore() {
     if (!dom.scoreValue || !dom.scoreFill || !dom.scoreList) return;
     const phoneDigits = state.telefone.replace(/\D/g, "");
+    const monitoringCargo = isMonitoringRole(state.cargo);
+    const expectedEmpresa = getCompanyForLogo(state.logoColor);
+    const companyMatchesLogo = state.empresa.trim().toUpperCase() === expectedEmpresa;
+    const ruleOk = companyMatchesLogo && (
+      (state.logoColor === "blue" && monitoringCargo) ||
+      (state.logoColor === "red" && !monitoringCargo)
+    );
+    let ruleLabel = state.logoColor === "blue"
+      ? "Monitoramento: Logo Azul (FEDERAL SAFETY)"
+      : "Demais setores: Logo Vermelha (FEDERAL ST)";
+    if (!companyMatchesLogo) {
+      ruleLabel = state.logoColor === "red"
+        ? "Logo Vermelha deve usar a empresa FEDERAL ST"
+        : "Logo Azul deve usar a empresa FEDERAL SAFETY";
+    } else if (state.logoColor === "blue" && !monitoringCargo) {
+      ruleLabel = "Atenção: Logo Azul (FEDERAL SAFETY) é exclusiva do Monitoramento";
+    } else if (state.logoColor === "red" && monitoringCargo) {
+      ruleLabel = "Atenção: Monitoramento deve usar a Logo Azul (FEDERAL SAFETY)";
+    }
+
     const checks = [
       {
         ok: state.nome.length >= 3,
@@ -987,6 +1029,10 @@
       {
         ok: state.cargo.length >= 2,
         label: state.cargo.length >= 2 ? "Cargo preenchido" : "Informe o cargo",
+      },
+      {
+        ok: ruleOk,
+        label: ruleLabel,
       },
       {
         ok: !state.showTelefone || phoneDigits.length === 10 || phoneDigits.length === 11,
@@ -1045,7 +1091,7 @@
     const chunks = text
       .split(/[\n|•/]+|\s+[-–—]\s+/)
       .map((s) => s.replace(/^(?:nome|colaborador|cargo|fun[çc][ãa]o|tel(?:efone)?|whatsapp|cel(?:ular)?|e-?mail|contato)\s*[:\-]\s*/i, "").trim())
-      .filter((s) => s.length >= 2 && !/^(?:ol[áa]|att|atenciosamente|federal(?:\s+safety)?|[àa]\s+disposi[çc][ãa]o)[,!.\s]*$/i.test(s));
+      .filter((s) => s.length >= 2 && !/^(?:ol[áa]|att|atenciosamente|federal(?:\s+(?:safety|st))?|[àa]\s+disposi[çc][ãa]o)[,!.\s]*$/i.test(s));
 
     return { name: chunks[0] || "", role: chunks[1] || "", phone, email };
   }
@@ -1057,7 +1103,10 @@
       return;
     }
     if (parsed.name && dom.inputNome) dom.inputNome.value = parsed.name;
-    if (parsed.role && dom.inputCargo) dom.inputCargo.value = parsed.role;
+    if (parsed.role && dom.inputCargo) {
+      dom.inputCargo.value = parsed.role;
+      applyBusinessRuleFromCargo(parsed.role);
+    }
     if (parsed.phone && dom.inputTelefone) {
       dom.inputTelefone.value = parsed.phone;
       if (dom.chkShowTelefone) dom.chkShowTelefone.checked = true;
