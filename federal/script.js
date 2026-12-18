@@ -345,6 +345,10 @@
   // em chave separada, e com aviso caso o navegador não tenha espaço.
   // ==========================================================================
 
+  function getCompanyForLogo(logoColor) {
+    return logoColor === "red" ? "FEDERAL ST" : "FEDERAL SAFETY";
+  }
+
   function loadSavedState() {
     const params = new URLSearchParams(window.location.search);
     const hasQuery = ["nome", "cargo", "tel", "email", "logo", "modelo", "empresa", "site", "slogan", "rapido"].some((k) => params.has(k));
@@ -365,7 +369,11 @@
       if (["classic", "executive", "compact", "card"].includes(params.get("modelo"))) {
         state.template = params.get("modelo");
       }
-      if (params.has("empresa")) state.empresa = params.get("empresa") || "FEDERAL SAFETY";
+      if (params.has("empresa")) {
+        state.empresa = params.get("empresa") || getCompanyForLogo(state.logoColor);
+      } else {
+        state.empresa = getCompanyForLogo(state.logoColor);
+      }
       if (params.has("site")) state.site = params.get("site") || "www.federalst.com.br";
       if (params.has("slogan")) state.slogan = params.get("slogan");
       const preset = findColorPreset(params.get("cor1"), params.get("cor2"));
@@ -389,6 +397,11 @@
         const textFields = ["nome", "cargo", "telefone", "email", "empresa", "site", "slogan"];
         textFields.forEach((k) => { if (typeof p[k] === "string") state[k] = p[k]; });
         state.logoColor = p.logoColor === "red" ? "red" : "blue";
+        if (state.logoColor === "red" && (!p.empresa || p.empresa === "FEDERAL SAFETY")) {
+          state.empresa = "FEDERAL ST";
+        } else if (state.logoColor === "blue" && (!p.empresa || p.empresa === "FEDERAL ST")) {
+          state.empresa = "FEDERAL SAFETY";
+        }
         state.showTelefone = !!p.showTelefone;
         state.showEmail = !!p.showEmail;
         if (["classic", "executive", "compact", "card"].includes(p.template)) state.template = p.template;
@@ -502,7 +515,7 @@
     state.showEmail = dom.chkShowEmail ? dom.chkShowEmail.checked : false;
     state.telefone = val(dom.inputTelefone, "");
     state.email = val(dom.inputEmail, "");
-    state.empresa = val(dom.inputEmpresa, "FEDERAL SAFETY");
+    state.empresa = val(dom.inputEmpresa, getCompanyForLogo(state.logoColor));
     state.site = val(dom.inputSite, "www.federalst.com.br");
     state.slogan = val(dom.inputSlogan, "");
   }
@@ -550,6 +563,14 @@
   // ==========================================================================
 
   function initEvents() {
+    if (dom.inputLogoColor) {
+      dom.inputLogoColor.addEventListener("change", () => {
+        if (dom.inputEmpresa) {
+          dom.inputEmpresa.value = getCompanyForLogo(dom.inputLogoColor.value);
+        }
+      });
+    }
+
     const inputs = [
       dom.inputNome, dom.inputCargo, dom.inputLogoColor,
       dom.inputTelefone, dom.inputEmail, dom.inputEmpresa,
